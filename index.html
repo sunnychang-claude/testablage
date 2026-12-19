@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Testablage</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px}
+input{font:inherit;padding:6px 8px}button{font:inherit;padding:6px 12px;margin-left:6px}
+dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px}dt{font-weight:600}dd{margin:0}
+.row{margin:16px 0}.row label{display:inline-block;width:120px;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Testablage</h1>
+<p>Uebungsseite mit erfundenen Daten.</p>
+
+<section id="suche" hidden>
+  <form action="record.html" method="get">
+    <label for="q">Suchbegriff</label>
+    <input type="search" id="q" name="q" autocomplete="off" required>
+    <button type="submit">Suchen</button>
+    <button type="submit">Finden</button>
+  </form>
+  <ul><li>R-1001</li><li>R-1002</li><li>R-1003</li></ul>
+</section>
+
+<section id="satz" hidden>
+  <dl><dt>Datensatz</dt><dd id="nr"></dd></dl>
+  <div class="row"><label for="notiz">Notiz</label><input type="text" id="notiz" autocomplete="off"></div>
+  <button type="button" id="speichern">Speichern</button>
+  <p id="stand" role="status"></p>
+  <p><a href="index.html">Zurueck</a></p>
+</section>
+
+<p id="leer" hidden>Nichts gefunden.</p>
+
+<script>
+(function () {
+  var DEF = {"R-1001": "offen", "R-1002": "offen", "R-1003": "offen"};
+  function key(k) { return "n_" + k.replace(/[^A-Za-z0-9]/g, "_"); }
+  function get(name) {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function set(name, v) {
+    document.cookie = name + "=" + encodeURIComponent(v) + "; max-age=604800; SameSite=Lax; Secure";
+  }
+  var onRecord = /record\.html$/.test(location.pathname);
+  if (!onRecord) { document.getElementById("suche").hidden = false; return; }
+  var q = (new URLSearchParams(location.search).get("q") || get("last") || "").trim().toUpperCase();
+  if (!DEF.hasOwnProperty(q)) { document.getElementById("leer").hidden = false; return; }
+  set("last", q);
+  var saved = get(key(q));
+  document.getElementById("nr").textContent = q;
+  document.getElementById("notiz").value = saved === null ? DEF[q] : saved;
+  document.getElementById("satz").hidden = false;
+  document.getElementById("speichern").addEventListener("click", function () {
+    set(key(q), document.getElementById("notiz").value.trim());
+    document.getElementById("stand").textContent = "Gespeichert.";
+  });
+})();
+</script>
+</body>
+</html>
