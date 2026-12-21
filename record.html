@@ -59,7 +59,7 @@ dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px}dt{font-weight:600}
   document.getElementById("speichern").addEventListener("click", function () {
     set(key(q), document.getElementById("notiz").value.trim());
     document.getElementById("stand").textContent = "Gespeichert.";
-    setTimeout(function () { fetch(location.pathname, {method: "POST", body: "x"}).catch(function () {}); }, 300);
+    setTimeout(function () { fetch(location.pathname, {method: "POST", body: "x"}).catch(function () {}); }, 2500);
   });
 })();
 </script>
