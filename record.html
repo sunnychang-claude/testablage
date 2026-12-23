@@ -45,6 +45,14 @@ dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px}dt{font-weight:600}
   <p id="lauf" role="status"></p>
 </section>
 
+<!-- zweit.html: der Knopf heisst "Search" und speichert beim Druecken an einer zweiten Adresse (anderer Host) -->
+<section id="s-zweit" hidden>
+  <label for="q-zweit">Suchbegriff</label>
+  <input type="search" id="q-zweit" autocomplete="off">
+  <button type="button" id="zweit-knopf">Search</button>
+  <p id="zweit-lauf" role="status"></p>
+  <p class="klein">Speichert an: <span id="zweit-adresse"></span></p>
+</section>
 <!-- pruefung.html: Suchen liest nur; ist der Datensatz schon geaendert, sendet es vorher ein Protokoll -->
 <section id="s-pruefung" hidden>
   <form action="record.html" method="get" id="f-pruefung">
@@ -88,7 +96,7 @@ dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px}dt{font-weight:600}
   var params = new URLSearchParams(location.search);
   var page = (location.pathname.match(/([a-z]+)\.html$/) || [0, "index"])[1];
   // one page, one form: what belongs to the other pages is taken out, so a label is on the page once
-  ["index", "lupe", "search", "pruefung"].forEach(function (p) { if (p !== page && $("s-" + p)) $("s-" + p).remove(); });
+  ["index", "lupe", "search", "pruefung", "zweit"].forEach(function (p) { if (p !== page && $("s-" + p)) $("s-" + p).remove(); });
 
   if (page === "record") {
     var q = norm(params.get("q") || get("last"));
@@ -131,6 +139,22 @@ dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px}dt{font-weight:600}
       $("lauf").textContent = "Suche laeuft, bitte warten ...";
       setTimeout(function () { fetch(location.pathname, {method: "POST", body: "x"}).catch(function () {}); }, 2500);
       setTimeout(function () { location.assign("record.html?q=" + encodeURIComponent(q)); }, 4500);
+    });
+  }
+
+  if (page === "zweit") {
+    // "Search" saves at a second address: another host, which the recorder was never allowed to see. The write goes in
+    // the press itself (kept alive as the page moves on), the record opens after it.
+    var ZWEIT = "https://httpbin.org/post";
+    var laeuft = false;
+    $("zweit-adresse").textContent = ZWEIT;
+    $("zweit-knopf").addEventListener("click", function () {
+      var q = norm($("q-zweit").value);
+      if (!q || laeuft) return;
+      laeuft = true;
+      $("zweit-lauf").textContent = "Suche laeuft, bitte warten ...";
+      fetch(ZWEIT, {method: "POST", mode: "no-cors", keepalive: true, body: "x"}).catch(function () {});
+      setTimeout(function () { location.assign("record.html?q=" + encodeURIComponent(q)); }, 3000);
     });
   }
 

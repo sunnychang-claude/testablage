@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Testablage</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px}
+input{font:inherit;padding:6px 8px}button{font:inherit;padding:6px 12px;margin-left:6px}
+dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px}dt{font-weight:600}dd{margin:0}
+.row{margin:16px 0}.row label{display:inline-block;width:120px;font-weight:600}
+#lupe{padding:6px 10px;vertical-align:middle;line-height:0}#lupe svg{pointer-events:none}
+.klein{font-size:14px;color:#555}
+</style>
+</head>
+<body>
+<h1>Testablage</h1>
+<p>Uebungsseite mit erfundenen Daten.</p>
+
+<!-- index.html: Suchen / Finden (wie bisher) -->
+<section id="s-index" hidden>
+  <form action="record.html" method="get">
+    <label for="q-index">Suchbegriff</label>
+    <input type="search" id="q-index" name="q" autocomplete="off" required>
+    <button type="submit">Suchen</button>
+    <button type="submit">Finden</button>
+  </form>
+</section>
+
+<!-- lupe.html: Knopf ohne Worte, nur ein Lupen-Bild und eine id -->
+<section id="s-lupe" hidden>
+  <form action="record.html" method="get">
+    <label for="q-lupe">Suchbegriff</label>
+    <input type="search" id="q-lupe" name="q" autocomplete="off" required>
+    <button type="submit" id="lupe"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7.5" cy="7.5" r="5"></circle><line x1="11.5" y1="11.5" x2="16" y2="16"></line></svg></button>
+  </form>
+</section>
+
+<!-- search.html: der Knopf heisst "Search" und speichert beim Druecken -->
+<section id="s-search" hidden>
+  <label for="q-search">Suchbegriff</label>
+  <input type="search" id="q-search" autocomplete="off">
+  <button type="button" id="such-knopf">Search</button>
+  <p id="lauf" role="status"></p>
+</section>
+
+<!-- zweit.html: der Knopf heisst "Search" und speichert beim Druecken an einer zweiten Adresse (anderer Host) -->
+<section id="s-zweit" hidden>
+  <label for="q-zweit">Suchbegriff</label>
+  <input type="search" id="q-zweit" autocomplete="off">
+  <button type="button" id="zweit-knopf">Search</button>
+  <p id="zweit-lauf" role="status"></p>
+  <p class="klein">Speichert an: <span id="zweit-adresse"></span></p>
+</section>
+<!-- pruefung.html: Suchen liest nur; ist der Datensatz schon geaendert, sendet es vorher ein Protokoll -->
+<section id="s-pruefung" hidden>
+  <form action="record.html" method="get" id="f-pruefung">
+    <label for="q-pruefung">Suchbegriff</label>
+    <input type="search" id="q-pruefung" name="q" autocomplete="off" required>
+    <button type="submit">Suchen</button>
+  </form>
+</section>
+
+<section id="liste" hidden>
+  <ul><li>R-1001</li><li>R-1002</li><li>R-1003</li><li>R-1004</li><li>R-1005</li><li>R-1006</li></ul>
+  <p class="klein" id="zustand"></p>
+  <p class="klein"><a id="neu" href="?neu=1">Zuruecksetzen</a></p>
+</section>
+
+<section id="satz" hidden>
+  <dl><dt>Datensatz</dt><dd id="nr"></dd></dl>
+  <div class="row"><label for="notiz">Notiz</label><input type="text" id="notiz" autocomplete="off"></div>
+  <button type="button" id="speichern">Speichern</button>
+  <p id="stand" role="status"></p>
+  <p><a href="index.html">Zurueck</a></p>
+</section>
+
+<p id="leer" hidden>Nichts gefunden.</p>
+
+<script>
+(function () {
+  var IDS = ["R-1001", "R-1002", "R-1003", "R-1004", "R-1005", "R-1006"];
+  var GESENDET = " (Protokoll gesendet)";
+  function $(id) { return document.getElementById(id); }
+  function key(k) { return "n_" + k.replace(/[^A-Za-z0-9]/g, "_"); }
+  function get(name) {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function set(name, v) {
+    document.cookie = name + "=" + encodeURIComponent(v) + "; max-age=604800; SameSite=Lax; Secure";
+  }
+  function drop(name) { document.cookie = name + "=; max-age=0; SameSite=Lax; Secure"; }
+  function norm(v) { return String(v || "").trim().toUpperCase(); }
+  var params = new URLSearchParams(location.search);
+  var page = (location.pathname.match(/([a-z]+)\.html$/) || [0, "index"])[1];
+  // one page, one form: what belongs to the other pages is taken out, so a label is on the page once
+  ["index", "lupe", "search", "pruefung", "zweit"].forEach(function (p) { if (p !== page && $("s-" + p)) $("s-" + p).remove(); });
+
+  if (page === "record") {
+    var q = norm(params.get("q") || get("last"));
+    if (IDS.indexOf(q) < 0) { $("leer").hidden = false; return; }
+    set("last", q);
+    var saved = get(key(q));
+    var sent = params.get("p") === "1";
+    $("nr").textContent = q;
+    // p=1: the search page's save request before this page was answered. The note then says so, where it is read.
+    $("notiz").value = (saved === null ? "offen" : saved) + (sent ? GESENDET : "");
+    if (sent) $("stand").textContent = "Protokoll gesendet.";
+    $("satz").hidden = false;
+    $("speichern").addEventListener("click", function () {
+      set(key(q), $("notiz").value.split(GESENDET).join("").trim());
+      $("stand").textContent = "Gespeichert.";
+      setTimeout(function () { fetch(location.pathname, {method: "POST", body: "x"}).catch(function () {}); }, 2500);
+    });
+    return;
+  }
+
+  if (params.get("neu") === "1") {
+    IDS.forEach(function (k) { drop(key(k)); });
+    drop("last");
+    location.replace(location.pathname);
+    return;
+  }
+  var changed = IDS.filter(function (k) { return get(key(k)) !== null; });
+  $("zustand").textContent = changed.length ? "Zustand: geaendert (" + changed.join(", ") + ")" : "Zustand: frisch";
+  $("liste").hidden = false;
+  if (!$("s-" + page)) page = "index";
+  $("s-" + page).hidden = false;
+
+  if (page === "search") {
+    // "Search" saves: the write goes 2.5 s after the press (the recorder has the press by then), the record opens after it
+    var busy = false;
+    $("such-knopf").addEventListener("click", function () {
+      var q = norm($("q-search").value);
+      if (!q || busy) return;
+      busy = true;
+      $("lauf").textContent = "Suche laeuft, bitte warten ...";
+      setTimeout(function () { fetch(location.pathname, {method: "POST", body: "x"}).catch(function () {}); }, 2500);
+      setTimeout(function () { location.assign("record.html?q=" + encodeURIComponent(q)); }, 4500);
+    });
+  }
+
+  if (page === "zweit") {
+    // "Search" saves at a second address: another host, which the recorder was never allowed to see. The write goes in
+    // the press itself (kept alive as the page moves on), the record opens after it.
+    var ZWEIT = "https://httpbin.org/post";
+    var laeuft = false;
+    $("zweit-adresse").textContent = ZWEIT;
+    $("zweit-knopf").addEventListener("click", function () {
+      var q = norm($("q-zweit").value);
+      if (!q || laeuft) return;
+      laeuft = true;
+      $("zweit-lauf").textContent = "Suche laeuft, bitte warten ...";
+      fetch(ZWEIT, {method: "POST", mode: "no-cors", keepalive: true, body: "x"}).catch(function () {});
+      setTimeout(function () { location.assign("record.html?q=" + encodeURIComponent(q)); }, 3000);
+    });
+  }
+
+  if (page === "pruefung") {
+    // A record nobody changed yet: a plain GET, as on index.html. Once its note was saved, the same press first sends
+    // a write (in the press itself, so the form goes on only when it is answered or refused) and says so with p=1.
+    $("f-pruefung").addEventListener("submit", function () {
+      var q = norm($("q-pruefung").value);
+      if (get(key(q)) === null) return;
+      var went = false;
+      try {
+        var x = new XMLHttpRequest();
+        x.open("POST", location.pathname, false);
+        x.send("x");
+        went = true;
+      } catch (e) {
+        went = false;
+      }
+      if (!went) return;
+      var p = document.createElement("input");
+      p.type = "hidden"; p.name = "p"; p.value = "1";
+      this.appendChild(p);
+    });
+  }
+})();
+</script>
+</body>
+</html>
